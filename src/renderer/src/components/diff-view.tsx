@@ -73,14 +73,22 @@ export function DiffView({ cwd, visible }: { cwd?: string; visible: boolean }) {
   }, [cwd, visible])
 
   const files = useMemo(() => (patch ? parsePatchFiles(patch).flatMap((p) => p.files) : []), [patch])
+  const hunks = files.flatMap((f) => f.hunks)
+  const added = hunks.reduce((n, h) => n + h.additionLines, 0)
+  const removed = hunks.reduce((n, h) => n + h.deletionLines, 0)
 
   const message = !cwd || patch === undefined ? 'Not a git repository' : patch === null ? null : !files.length && 'No changes'
   return (
     <>
       <PanelHeader>
         {files.length > 0 && (
-          <span className="px-1 text-xs text-muted-foreground">
+          <span className="flex gap-3 px-1 text-xs text-muted-foreground tabular-nums">
             {files.length} {files.length === 1 ? 'file' : 'files'} changed
+            {/* In the font and colours of the file headers' counts. */}
+            <span className="flex gap-1.5 font-mono">
+              <span className="text-[#ff2e3f] dark:text-[#ff6762]">-{removed}</span>
+              <span className="text-[#0dbe4e] dark:text-[#5ecc71]">+{added}</span>
+            </span>
           </span>
         )}
       </PanelHeader>
