@@ -28,8 +28,8 @@ export function PromptInput(props: {
   onSend: (text: string) => void
   // Lets the user pick files; resolves their absolute paths.
   onAttach: () => Promise<string[]>
-  // The skills and commands a prompt can start with, as `/name`.
-  onCommands: () => Promise<SlashCommand[]>
+  // The skills and commands a prompt can start with, as `/name`. The backend's own arrive later than the app's.
+  commands: SlashCommand[]
   // Prompts waiting for the running turn to end.
   queue: string[]
   onUnqueue: (index: number) => void
@@ -56,7 +56,7 @@ export function PromptInput(props: {
   // Typing `/` at the start opens a menu of commands, filtered by the rest of the word.
   const slash = text.match(/^\/(\S*)$/)?.[1].toLowerCase()
   const slashing = slash !== undefined
-  const [commands, setCommands] = useState<SlashCommand[]>([])
+  const { commands } = props
   const [dismissed, setDismissed] = useState(false)
   const [selected, setSelected] = useState(0)
   const menu = useRef<HTMLDivElement>(null)
@@ -67,13 +67,9 @@ export function PromptInput(props: {
   const menuOpen = !dismissed && matches.length > 0
   const current = Math.min(selected, matches.length - 1)
 
-  const onCommands = useRef(props.onCommands)
-  onCommands.current = props.onCommands
   useEffect(() => {
     setDismissed(false)
     setSelected(0)
-    if (!slashing) return
-    onCommands.current().then(setCommands, () => setCommands([]))
   }, [slashing, slash])
 
   useEffect(() => {
@@ -288,7 +284,7 @@ export function PromptInput(props: {
                     percent !== undefined && percent >= 70 && percent < 85 && 'text-amber-500',
                   )}
                 >
-                  <svg viewBox="0 0 16 16" className="size-4 -rotate-90">
+                  <svg viewBox="0 0 16 16" aria-hidden className="size-4 -rotate-90">
                     <circle
                       cx="8"
                       cy="8"

@@ -205,6 +205,24 @@ export function App() {
   const [focusPrompt, setFocusPrompt] = useState(0)
   useEffect(() => promptInput.current?.focus(), [focusPrompt])
 
+  // The backend's skills and commands, fetched as soon as the thread is shown: the first fetch for a backend and folder
+  // starts an agent process, too slow to wait for when `/` is typed. Bumped when settings change.
+  const commandsBackend = active.backend ?? backendOf(model)
+  const commandsCwd = active.folder && active.cwd
+  const commandsKey = `${commandsBackend}:${commandsCwd}`
+  const [theirCommands, setTheirCommands] = useState<{ key: string; list: SlashCommand[] }>()
+  const [commandsVersion, setCommandsVersion] = useState(0)
+  useEffect(() => {
+    let stale = false
+    window.api.commands(commandsBackend, commandsCwd).then(
+      (list) => stale || setTheirCommands({ key: commandsKey, list }),
+      () => {},
+    )
+    return () => {
+      stale = true
+    }
+  }, [commandsKey, commandsVersion])
+
   useEffect(() => {
     const cwd = active.folder && active.cwd
     setBranch(undefined)
@@ -289,6 +307,7 @@ export function App() {
       window.api.onChanged(() => {
         refreshModels()
         refreshThreads()
+        setCommandsVersion((v) => v + 1)
       }),
       window.api.onEvent((thread, e) => {
         if (e.kind === 'ask') update(thread, (s) => ({ asks: [...s.asks, e] }))
@@ -418,14 +437,11 @@ export function App() {
     }
   }
 
-  const slashCommands = async () => {
-    const theirs = await window.api
-      .commands(active.backend ?? backendOf(model), active.folder && active.cwd)
-      .catch(() => [])
-    // A thread without a session has nothing to compact.
-    const ours = builtins.filter((c) => c.name !== 'compact' || active.id)
-    return [...ours, ...theirs.filter((c) => !replaced.has(c.name))]
-  }
+  // A thread without a session has nothing to compact.
+  const slashCommands = [
+    ...builtins.filter((c) => c.name !== 'compact' || active.id),
+    ...(theirCommands?.key === commandsKey ? theirCommands.list : []).filter((c) => !replaced.has(c.name)),
+  ]
 
   const send = async (text: string) => {
     if (/^\/new\s*$/.test(text)) return newThread()
@@ -552,7 +568,7 @@ export function App() {
       onEffortChange={pickEffort}
       onSend={send}
       onAttach={() => window.api.pickFiles(active.folder && active.cwd)}
-      onCommands={slashCommands}
+      commands={slashCommands}
       queue={active.queue}
       onUnqueue={(i) => update(activeKey, (s) => ({ queue: s.queue.filter((_, j) => j !== i) }))}
       onStop={() => {
