@@ -4,6 +4,7 @@ import { FileDiff } from '@pierre/diffs/react'
 import { ChevronRight } from 'lucide-react'
 
 import { PanelHeader } from '@/components/panel'
+import { Button } from '@/components/ui/button'
 import { font } from '@/lib/terminal'
 import { cn } from '@/lib/utils'
 
@@ -105,14 +106,16 @@ function FileItem({ file, wide }: { file: FileDiffMetadata; wide: boolean }) {
       fileDiff={file}
       options={options}
       renderHeaderPrefix={() => (
-        <button
+        <Button
+          variant="ghost"
+          size="icon-xs"
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
           aria-label={collapsed ? 'Expand file' : 'Collapse file'}
-          className="flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="size-5 text-muted-foreground"
         >
           <ChevronRight className={cn('size-3.5 transition-transform', !collapsed && 'rotate-90')} />
-        </button>
+        </Button>
       )}
     />
   )

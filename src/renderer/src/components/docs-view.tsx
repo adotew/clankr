@@ -61,13 +61,14 @@ export function DocsView({
       <ul className="min-h-0 flex-1 overflow-y-auto p-1.5 text-sm">
         {files.map((file) => (
           <li key={file}>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onDoc(`${cwd}/${file}`)}
-              className="w-full truncate rounded-md px-2 py-1 text-left text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="block w-full truncate px-2 text-left font-normal text-muted-foreground"
             >
               {file}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

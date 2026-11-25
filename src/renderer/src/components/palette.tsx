@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react'
 
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 export type PaletteRow = {
@@ -171,17 +172,18 @@ export function Palette(props: {
 
 function RowAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-xs"
       aria-label={label}
       title={label}
       onClick={(e) => {
         e.stopPropagation()
         onClick()
       }}
-      className="rounded-md p-1 text-muted-foreground hover:bg-foreground/10 hover:text-foreground [&_svg]:size-3.5"
+      className="text-muted-foreground"
     >
       {children}
-    </button>
+    </Button>
   )
 }

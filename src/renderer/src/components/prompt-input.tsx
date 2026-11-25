@@ -206,14 +206,9 @@ export function PromptInput(props: {
                   <span className="min-w-0 flex-1 truncate" title={q}>
                     {q}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => props.onUnqueue(i)}
-                    aria-label="Remove queued prompt"
-                    className="rounded p-0.5 outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
+                  <Button variant="ghost" size="icon-xs" onClick={() => props.onUnqueue(i)} aria-label="Remove queued prompt" className="size-4">
+                    <XIcon />
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -228,14 +223,15 @@ export function PromptInput(props: {
                 >
                   <FileIcon className="size-3 shrink-0 text-muted-foreground" />
                   <span className="truncate">{folderName(file)}</span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
                     onClick={() => setFiles((fs) => fs.filter((f) => f !== file))}
                     aria-label={`Remove ${folderName(file)}`}
-                    className="rounded p-0.5 text-muted-foreground outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="size-4 text-muted-foreground"
                   >
-                    <XIcon className="size-3" />
-                  </button>
+                    <XIcon />
+                  </Button>
                 </span>
               ))}
             </div>
@@ -281,13 +277,13 @@ export function PromptInput(props: {
             />
             {context && (
               <div className="group relative">
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
                   aria-label={contextLabel}
                   aria-expanded={showPercent}
                   onClick={() => setShowPercent((s) => !s)}
                   className={cn(
-                    'flex items-center rounded-md p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
                     percent !== undefined && percent >= 85 && 'text-destructive',
                     percent !== undefined && percent >= 70 && percent < 85 && 'text-amber-500',
                   )}
@@ -316,7 +312,7 @@ export function PromptInput(props: {
                       />
                     )}
                   </svg>
-                </button>
+                </Button>
                 <div
                   className={cn(
                     'pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 origin-bottom -translate-x-1/2 rounded-lg px-2.5 py-1.5 text-xs whitespace-nowrap tabular-nums transition duration-150 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100',

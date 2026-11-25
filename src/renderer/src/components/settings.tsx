@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { BotIcon, BoxIcon, SearchIcon, XIcon } from 'lucide-react'
 
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 
 import type { Model, PiInfo, Settings } from '../../../shared'
@@ -8,12 +11,7 @@ import type { Model, PiInfo, Settings } from '../../../shared'
 function Toggle(props: { title: string; description: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-start gap-3">
-      <input
-        type="checkbox"
-        className="mt-0.5 size-4 accent-primary"
-        checked={props.checked}
-        onChange={(e) => props.onChange(e.target.checked)}
-      />
+      <Checkbox className="mt-0.5" checked={props.checked} onCheckedChange={props.onChange} />
       <span className="flex flex-col gap-0.5">
         <span className="font-medium">{props.title}</span>
         <span className="text-xs text-muted-foreground">{props.description}</span>
@@ -48,21 +46,22 @@ function ScopedModels({ settings, save }: { settings: Settings; save: (next: Set
           {scoped.length ? `The model picker offers the ${scoped.length} checked.` : 'Check the models you use; the model picker offers only those.'}
         </p>
         {scoped.length > 0 && (
-          <button type="button" onClick={() => save({ ...settings, models: [] })} className="text-xs text-muted-foreground hover:text-foreground">
+          <Button variant="ghost" size="xs" onClick={() => save({ ...settings, models: [] })} className="text-muted-foreground">
             Clear
-          </button>
+          </Button>
         )}
       </div>
-      <div className="flex items-center gap-2 rounded-lg bg-foreground/5 px-2.5">
-        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-        <input
+      <InputGroup>
+        <InputGroupInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search models…"
           aria-label="Search models"
-          className="h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
-      </div>
+        <InputGroupAddon>
+          <SearchIcon />
+        </InputGroupAddon>
+      </InputGroup>
       {!models && <p className="text-xs text-muted-foreground">Loading…</p>}
       {groups.map((group) => (
         <div key={group} className="flex flex-col gap-1">
@@ -71,12 +70,7 @@ function ScopedModels({ settings, save }: { settings: Settings; save: (next: Set
             .filter((m) => m.group === group)
             .map((m) => (
               <label key={m.value} className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-0.5 text-sm hover:bg-foreground/5">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={scoped.includes(m.value)}
-                  onChange={(e) => toggle(m.value, e.target.checked)}
-                />
+                <Checkbox checked={scoped.includes(m.value)} onCheckedChange={(on) => toggle(m.value, on)} />
                 {m.displayName}
               </label>
             ))}
@@ -147,32 +141,23 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
       >
         <nav aria-label="Settings pages" className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-foreground/10 p-2 pt-3">
           {pages.map((p) => (
-            <button
+            <Button
               key={p.id}
-              type="button"
+              variant="ghost"
               aria-current={p.id === page.id ? 'page' : undefined}
               onClick={() => setPageId(p.id)}
-              className={cn(
-                'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-4',
-                p.id === page.id ? 'bg-foreground/10 text-foreground' : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
-              )}
+              className={cn('justify-start font-normal', p.id === page.id ? 'bg-muted text-foreground' : 'text-muted-foreground')}
             >
               {p.icon}
               {p.label}
-            </button>
+            </Button>
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex shrink-0 items-center justify-end p-2">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close settings"
-              title="Close (Esc)"
-              className="rounded-md p-1 text-muted-foreground outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-4"
-            >
+            <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close settings" title="Close (Esc)" className="text-muted-foreground">
               <XIcon />
-            </button>
+            </Button>
           </header>
           <main className="flex-1 overflow-y-auto">
             <section className="flex flex-col gap-4 px-6 pb-6">

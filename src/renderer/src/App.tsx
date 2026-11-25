@@ -34,6 +34,7 @@ import { AskCard, Reply, type Ask } from '@/components/reply'
 import { saveUrl } from '@/components/browser-view'
 import { TerminalPanel } from '@/components/terminal-panel'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
+import { Button } from '@/components/ui/button'
 import { Message, MessageContent } from '@/components/ui/message'
 import {
   MessageScroller,
@@ -123,30 +124,28 @@ function MenuItem({
 }) {
   return (
     <div className="group relative flex">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         popoverTarget="project-menu"
         popoverTargetAction="hide"
         onClick={run}
         title={title}
-        className={cn(
-          'flex flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 [&_svg]:size-4 [&_svg]:text-muted-foreground',
-          onRemove && 'pr-7',
-        )}
+        className={cn('flex-1 justify-start px-1.5 font-normal [&_svg]:text-muted-foreground', onRemove && 'pr-7')}
       >
         {icon}
         {label}
-      </button>
+      </Button>
       {onRemove && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           onClick={onRemove}
           aria-label={`Remove ${label}`}
           title="Remove from recents"
-          className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-0.5 text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-3.5"
+          className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
         >
           <XIcon />
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -600,14 +599,14 @@ export function App() {
             {/* Height centers the title on the macOS traffic lights. */}
             <div className="pointer-events-auto flex h-[54px] items-center gap-4 pr-12 pl-12 [-webkit-app-region:drag] fullscreen:pl-6">
               {turns.length > 0 && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   onClick={() => setPalette('threads')}
                   title="Switch thread (⌘P)"
-                  className="-mx-2 min-w-0 truncate rounded-lg px-2 py-1 text-sm font-medium text-foreground/80 transition-colors outline-none [-webkit-app-region:no-drag] hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="-mx-2 block min-w-0 shrink truncate px-2 text-foreground/80 [-webkit-app-region:no-drag]"
                 >
                   {title}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -631,15 +630,16 @@ export function App() {
               <div className="relative flex w-full max-w-3xl flex-col gap-2">
                 {prompt}
                 <div className="flex items-center gap-1 self-start">
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="xs"
                     popoverTarget="project-menu"
                     title={active.folder && active.cwd}
                     style={{ anchorName: '--project-menu' }}
-                    className="rounded-md px-2 py-1 text-xs font-medium text-foreground/70 transition-colors outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="text-foreground/70"
                   >
                     {active.folder ?? 'Chat'}
-                  </button>
+                  </Button>
                   {branch && (
                     <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground" title="Current branch">
                       <GitBranchIcon className="size-3 shrink-0" />

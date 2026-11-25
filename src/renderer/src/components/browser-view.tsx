@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon, ArrowRightIcon, RotateCwIcon } from 'lucide-react'
 
 import { PanelHeader } from '@/components/panel'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { store, stored } from '@/lib/ui'
 import { allowed, toUrl } from '../../../shared'
 
@@ -47,9 +49,6 @@ export function BrowserView({ thread, open }: { thread?: string; open?: { url: s
     else setSrc(open.url)
   }, [open])
 
-  const button =
-    'rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground [&_svg]:size-3.5'
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PanelHeader>
@@ -63,22 +62,16 @@ export function BrowserView({ thread, open }: { thread?: string; open?: { url: s
             else setSrc(next)
           }}
         >
-          <button type="button" aria-label="Back" className={button} disabled={!nav.back} onClick={() => ref.current?.goBack()}>
+          <Button variant="ghost" size="icon-xs" aria-label="Back" disabled={!nav.back} onClick={() => ref.current?.goBack()}>
             <ArrowLeftIcon />
-          </button>
-          <button
-            type="button"
-            aria-label="Forward"
-            className={button}
-            disabled={!nav.forward}
-            onClick={() => ref.current?.goForward()}
-          >
+          </Button>
+          <Button variant="ghost" size="icon-xs" aria-label="Forward" disabled={!nav.forward} onClick={() => ref.current?.goForward()}>
             <ArrowRightIcon />
-          </button>
-          <button type="button" aria-label="Reload" className={button} disabled={!loaded} onClick={() => ref.current?.reload()}>
+          </Button>
+          <Button variant="ghost" size="icon-xs" aria-label="Reload" disabled={!loaded} onClick={() => ref.current?.reload()}>
             <RotateCwIcon />
-          </button>
-          <input
+          </Button>
+          <Input
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             onFocus={(e) => e.target.select()}
@@ -86,7 +79,7 @@ export function BrowserView({ thread, open }: { thread?: string; open?: { url: s
             aria-label="Address"
             spellCheck={false}
             autoFocus={!address}
-            className="h-6 min-w-0 flex-1 rounded-md bg-muted/60 px-2 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-6 flex-1 rounded-md px-2 text-xs md:text-xs"
           />
         </form>
       </PanelHeader>

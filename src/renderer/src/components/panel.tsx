@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { FileDiffIcon, FileTextIcon, GlobeIcon, SquareTerminalIcon } from 'lucide-react'
 
+import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
 
 export type PanelView = 'terminal' | 'diff' | 'browser' | 'docs'
@@ -28,17 +29,16 @@ export function PanelRail({
   return (
     <div className={cn('flex items-center gap-0.5', floating && 'absolute z-20 [-webkit-app-region:drag]', className)}>
       {(Object.keys(views) as PanelView[]).map((v) => (
-        <button
-          type="button"
+        <Toggle
           key={v}
-          onClick={() => onView(v)}
-          aria-pressed={view === v}
+          pressed={view === v}
+          onPressedChange={() => onView(v)}
           aria-label={v}
           title={v[0].toUpperCase() + v.slice(1)}
-          className="rounded-md p-1.5 text-muted-foreground outline-none [-webkit-app-region:no-drag] hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-muted aria-pressed:text-foreground [&_svg]:size-4"
+          className="h-7 min-w-7 px-0 text-muted-foreground [-webkit-app-region:no-drag] aria-pressed:text-foreground"
         >
           {views[v]}
-        </button>
+        </Toggle>
       ))}
     </div>
   )

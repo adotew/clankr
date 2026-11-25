@@ -5,6 +5,7 @@ import { CheckIcon, SearchIcon } from 'lucide-react'
 import claudeLogo from '@/assets/claude.svg'
 import geminiLogo from '@/assets/gemini.svg'
 import { InputGroupButton } from '@/components/ui/input-group'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import type { Backend, Model } from '../../../shared'
 
@@ -168,23 +169,25 @@ export function ModelPicker(props: {
             </div>
             {current?.efforts && (
               <div className="border-t border-foreground/10 p-2">
-                <div role="radiogroup" aria-label="Effort" className="flex gap-0.5 rounded-lg bg-foreground/5 p-0.5">
-                  {[undefined, ...current.efforts].map((e) => (
-                    <button
-                      key={e ?? 'default'}
-                      type="button"
-                      role="radio"
-                      aria-checked={e === props.effort}
-                      onClick={() => props.onEffortChange(e)}
-                      className={cn(
-                        'h-7 min-w-0 flex-1 rounded-md px-1 text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
-                        e === props.effort && 'bg-foreground/15 text-foreground',
-                      )}
+                {/* '' is the model's default. Pressing the chosen level again empties the group, which keeps it. */}
+                <ToggleGroup
+                  aria-label="Effort"
+                  size="sm"
+                  spacing={0.5}
+                  value={[props.effort ?? '']}
+                  onValueChange={([e]) => e !== undefined && props.onEffortChange(e || undefined)}
+                  className="w-full bg-foreground/5 p-0.5"
+                >
+                  {['', ...current.efforts].map((e) => (
+                    <ToggleGroupItem
+                      key={e}
+                      value={e}
+                      className="min-w-0 flex-1 px-1 text-xs text-muted-foreground aria-pressed:text-foreground"
                     >
                       {e ? effortLabel(e) : 'Default'}
-                    </button>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </div>
             )}
           </Popover.Popup>
