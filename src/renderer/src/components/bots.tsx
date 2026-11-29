@@ -130,6 +130,7 @@ export type RosterEntry = {
 // Thread bots in a vertical Magic UI dock: the ones near the pointer swell, the hovered one shows its thread.
 export function Roster({ entries }: { entries: RosterEntry[] }) {
   if (!entries.length) return null
+  const anySelected = entries.some((entry) => entry.selected)
   return (
     <nav aria-label="Threads" className="relative z-20 flex shrink-0 items-center pl-3">
       {/* Left-aligned, so a swelling bot grows out to the right, away from the window edge. */}
@@ -142,7 +143,7 @@ export function Roster({ entries }: { entries: RosterEntry[] }) {
             // A size container, so the bot can fill whatever size the dock springs the icon to.
             className="group relative [container-type:size]"
           >
-            <RosterBot entry={entry} />
+            <RosterBot entry={entry} dimmed={anySelected && !entry.selected} />
           </DockIcon>
         ))}
       </Dock>
@@ -154,7 +155,7 @@ export const block = { display: 'block' }
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-function RosterBot({ entry }: { entry: RosterEntry }) {
+function RosterBot({ entry, dimmed }: { entry: RosterEntry; dimmed: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const body = useRef<HTMLSpanElement>(null)
   // BotAvatar hops when its canvas is clicked, and the button lies over the canvas.
@@ -184,7 +185,13 @@ function RosterBot({ entry }: { entry: RosterEntry }) {
   return (
     <>
       {!entry.away && (
-        <span ref={body} className="block">
+        <span
+          ref={body}
+          className={cn(
+            'block transition-opacity duration-500 ease-out',
+            dimmed && 'opacity-50 group-hover:opacity-100 group-has-focus-visible:opacity-100',
+          )}
+        >
           {/* Drawn at the icon's live size, so it stays sharp as it swells. */}
           <BotAvatar ref={canvas} {...entry.bot} state={entry.state} size="100cqw" style={block} />
         </span>
