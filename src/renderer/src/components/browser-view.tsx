@@ -75,7 +75,7 @@ export function BrowserView({ thread, open }: { thread?: string; open?: { url: s
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             onFocus={(e) => e.target.select()}
-            placeholder="Search DuckDuckGo or enter a URL"
+            placeholder="Google or enter a URL"
             aria-label="Address"
             spellCheck={false}
             autoFocus={!address}
