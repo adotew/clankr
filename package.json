@@ -13,7 +13,7 @@
   },
   "build": {
     "appId": "com.clankr.app",
-    "productName": "clankr",
+    "productName": "Clankr",
     "files": ["out/**"],
     "asar": false,
     "mac": { "icon": "build/Clankr.icon", "identity": "-", "hardenedRuntime": false }

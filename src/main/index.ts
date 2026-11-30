@@ -113,7 +113,7 @@ const browserServer = createServer((socket) => {
     const tab = line.indexOf('\t')
     const run = tab > 0 ? runs.get(line.slice(0, tab)) : undefined
     const url = toUrl(line.slice(tab + 1).trim())
-    if (!run || isScratch(run.cwd)) socket.end('error: not running in a clankr project thread\n')
+    if (!run || isScratch(run.cwd)) socket.end('error: not running in a Clankr project thread\n')
     else if (!allowed(url)) socket.end('error: only http and https URLs can be opened\n')
     else {
       win.webContents.send('browser-open', run.key, url)
