@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 
-import type { Model, PiInfo, Settings } from '../../../shared'
+import type { CliInfo, Model, Settings } from '../../../shared'
 
 function Toggle(props: { title: string; description: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
@@ -80,9 +80,18 @@ function ScopedModels({ settings, save }: { settings: Settings; save: (next: Set
   )
 }
 
+// Whether the backend's CLI runs, checked once the page opens.
+function CliStatus({ backend, bin }: { backend: 'pi' | 'cursor'; bin: string }) {
+  const [info, setInfo] = useState<CliInfo>()
+  useEffect(() => void window.api.cliInfo(backend).then(setInfo), [backend])
+  return (
+    <p className={cn('-mt-2 pl-7 text-xs', info && !info.ok ? 'text-destructive' : 'text-muted-foreground')}>
+      {info ? (info.ok ? `${bin} ${info.version}` : `${bin} not found: ${info.version}`) : 'Checking…'}
+    </p>
+  )
+}
+
 function Agents({ settings, save }: { settings: Settings; save: (next: Settings) => void }) {
-  const [info, setInfo] = useState<PiInfo>()
-  useEffect(() => void window.api.piInfo().then(setInfo), [])
   return (
     <>
       <Toggle
@@ -97,11 +106,14 @@ function Agents({ settings, save }: { settings: Settings; save: (next: Settings)
         checked={settings.pi}
         onChange={(pi) => save({ ...settings, pi })}
       />
-      {settings.pi && (
-        <p className={cn('-mt-2 pl-7 text-xs', info && !info.ok ? 'text-destructive' : 'text-muted-foreground')}>
-          {info ? (info.ok ? `pi ${info.version}` : `pi not found: ${info.version}`) : 'Checking…'}
-        </p>
-      )}
+      {settings.pi && <CliStatus backend="pi" bin="pi" />}
+      <Toggle
+        title="Cursor"
+        description="Your cursor-agent CLI and Cursor login. Tools follow your Cursor permissions (~/.cursor/cli-config.json): anything they don't allow is denied without asking."
+        checked={settings.cursor}
+        onChange={(cursor) => save({ ...settings, cursor })}
+      />
+      {settings.cursor && <CliStatus backend="cursor" bin="cursor-agent" />}
     </>
   )
 }

@@ -3,7 +3,7 @@ import { spawn, type IPty } from '@lydell/node-pty'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { chmod, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
@@ -19,7 +19,8 @@ import {
   type Options,
   type Query,
 } from '@anthropic-ai/claude-agent-sdk'
-import { allowed, toUrl, type AgentEvent, type Answer, Backend, Command, Context, Model, PiInfo, Settings, type SlashCommand, type Thread, type ThreadRef, type Turn } from '../shared'
+import { allowed, backendNames, toUrl, type AgentEvent, type Answer, Backend, CliInfo, Command, Context, Model, Settings, type SlashCommand, type Thread, type ThreadRef, type Turn } from '../shared'
+import { cursorBin, cursorModels, CursorTurn } from './cursor'
 import openScript from './clankr-open.sh?raw'
 import { modified, piCommands, piEfforts, piModels, PiRpc, piVersion, readPiSession, shellEnv, toEvents as piEvents } from './pi'
 
@@ -34,30 +35,42 @@ const isScratch = (dir: string) => dir.startsWith(scratchRoot + sep)
 const settingsFile = join(app.getPath('userData'), 'settings.json')
 // The user's `pi`, found through their login shell's PATH.
 const piBin = 'pi'
-let settings: Settings = { claude: true, pi: true }
+let settings: Settings = { claude: true, pi: true, cursor: false }
 try {
   settings = { ...settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) }
 } catch {
   // First launch, or an unreadable file: keep the defaults.
 }
 
+// A JSON list in a file. Edits run one at a time, so parallel threads can't overwrite each other's change.
+function jsonIndex<T>(file: string) {
+  let queue: Promise<unknown> = Promise.resolve()
+  const read = async (): Promise<T[]> => {
+    try {
+      return JSON.parse(await readFile(file, 'utf8'))
+    } catch {
+      return []
+    }
+  }
+  const update = (edit: (items: T[]) => T[]) => {
+    const next = queue.then(async () => writeFile(file, JSON.stringify(edit(await read()))))
+    queue = next.catch(() => {})
+    return next
+  }
+  return { read, update }
+}
+
 // Pi sessions this app started, so the user's other Pi sessions stay out of the dock.
 type PiThread = { file: string; cwd: string; title: string }
-const piIndex = join(app.getPath('userData'), 'pi-sessions.json')
-const readPiIndex = async (): Promise<PiThread[]> => {
-  try {
-    return JSON.parse(await readFile(piIndex, 'utf8'))
-  } catch {
-    return []
-  }
-}
-// Edits run one at a time, so parallel threads can't overwrite each other's change.
-let piIndexQueue: Promise<unknown> = Promise.resolve()
-const updatePiIndex = (edit: (threads: PiThread[]) => PiThread[]) => {
-  const next = piIndexQueue.then(async () => writeFile(piIndex, JSON.stringify(edit(await readPiIndex()))))
-  piIndexQueue = next.catch(() => {})
-  return next
-}
+const piIndex = jsonIndex<PiThread>(join(app.getPath('userData'), 'pi-sessions.json'))
+
+// Cursor chats this app started. Cursor's own chat store is an internal format, so each turn's events are also
+// kept here, in `<chat id>.jsonl`, to show the thread again.
+type CursorThread = { id: string; cwd: string; title: string }
+const cursorIndex = jsonIndex<CursorThread>(join(app.getPath('userData'), 'cursor-chats.json'))
+const cursorLogs = join(app.getPath('userData'), 'cursor-chats')
+// Chat IDs come from the renderer too; only plain IDs make a path.
+const cursorLog = (id: string) => (/^[\w-]+$/.test(id) ? join(cursorLogs, `${id}.jsonl`) : undefined)
 
 // User settings load for ~/.claude's skills and commands, but only managed hooks run: global hooks there
 // can answer permission requests before our approval UI sees them.
@@ -147,6 +160,7 @@ type Run = {
   pi?: PiRpc
   // Ends the Pi run in progress, with an error if pi died.
   settle?: (err?: Error) => void
+  cursor?: CursorTurn
   // As of the last finished turn.
   context?: Context
 }
@@ -259,7 +273,9 @@ function slashCommands(backend: Backend, cwd: string) {
   let commands = commandCache.get(key)
   if (!commands) {
     commands = (
-      backend === 'pi'
+      backend === 'cursor'
+        ? Promise.resolve([])
+        : backend === 'pi'
         ? piCommands(piBin, cwd)
         : idleClaude(cwd, async (q) => (await q.supportedCommands()).map(({ name, description }) => ({ name, description })))
     ).catch((err) => {
@@ -282,9 +298,21 @@ const pi2Models = async (): Promise<Model[]> => [
   })),
 ]
 
-// One backend failing (e.g. pi not installed) still leaves the other's models; fail only if none load.
+// Effort levels are separate models in Cursor, e.g. "gpt-5.3-codex-high".
+const cursor2Models = async (): Promise<Model[]> => [
+  { value: 'cursor:default', displayName: 'Cursor default', backend: 'cursor', group: 'Cursor' },
+  ...(await cursorModels()).map(
+    (m): Model => ({ value: `cursor:${m.id}`, displayName: m.name, backend: 'cursor', group: 'Cursor' }),
+  ),
+]
+
+// One backend failing (e.g. pi not installed) still leaves the others' models; fail only if none load.
 async function loadModels(): Promise<Model[]> {
-  const loaders = [settings.claude && claudeModels(), settings.pi && pi2Models()].filter((l) => l !== false)
+  const loaders = [
+    settings.claude && claudeModels(),
+    settings.pi && pi2Models(),
+    settings.cursor && cursor2Models(),
+  ].filter((l) => l !== false)
   const results = await Promise.allSettled(loaders)
   const loaded = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
   const failed = results.find((r) => r.status === 'rejected')
@@ -320,7 +348,7 @@ const claudeThreads = async (): Promise<Thread[]> =>
 const piThreads = async (): Promise<Thread[]> =>
   (
     await Promise.all(
-      (await readPiIndex()).map(async (t): Promise<Thread[]> => {
+      (await piIndex.read()).map(async (t): Promise<Thread[]> => {
         const updated = await modified(t.file)
         return updated
           ? [{ id: t.file, title: t.title, cwd: t.cwd, folder: folderOf(t.cwd), backend: 'pi', updated }]
@@ -329,8 +357,25 @@ const piThreads = async (): Promise<Thread[]> =>
     )
   ).flat()
 
+// Updated as of the chat's last turn in this app.
+const cursorThreads = async (): Promise<Thread[]> =>
+  (
+    await Promise.all(
+      (await cursorIndex.read()).map(async (t): Promise<Thread[]> => {
+        const updated = await modified(cursorLog(t.id) ?? '')
+        return updated
+          ? [{ id: t.id, title: t.title, cwd: t.cwd, folder: folderOf(t.cwd), backend: 'cursor', updated }]
+          : []
+      }),
+    )
+  ).flat()
+
 ipcMain.handle('threads', async (): Promise<Thread[]> => {
-  const lists = await Promise.all([settings.claude ? claudeThreads() : [], settings.pi ? piThreads() : []])
+  const lists = await Promise.all([
+    settings.claude ? claudeThreads() : [],
+    settings.pi ? piThreads() : [],
+    settings.cursor ? cursorThreads() : [],
+  ])
   // One lookup per project folder.
   const branches = new Map<string, Promise<string | undefined>>()
   const branchOf = (dir: string) => {
@@ -360,7 +405,7 @@ ipcMain.handle('settings', () => settings)
 
 ipcMain.handle('save-settings', async (_, next: Settings) => {
   // Only turning a backend on or off needs fresh models and Pi processes; scoping models just re-filters.
-  const backends = next.claude !== settings.claude || next.pi !== settings.pi
+  const backends = next.claude !== settings.claude || next.pi !== settings.pi || next.cursor !== settings.cursor
   settings = next
   if (backends) for (const run of runs.values()) if (!run.busy) closePi(run)
   await writeFile(settingsFile, JSON.stringify(settings, null, 2))
@@ -382,8 +427,8 @@ ipcMain.on('open-external', (_, url: string) => {
   if (isWeb(url)) shell.openExternal(url)
 })
 
-ipcMain.handle('pi-info', async (): Promise<PiInfo> => {
-  const version = await piVersion(piBin)
+ipcMain.handle('cli-info', async (_, backend: 'pi' | 'cursor'): Promise<CliInfo> => {
+  const version = await piVersion(backend === 'pi' ? piBin : cursorBin)
   return { ok: version.ok, version: version.out }
 })
 
@@ -408,6 +453,18 @@ ipcMain.handle('save-attachment', async (_, name: string, data: ArrayBuffer) => 
 
 ipcMain.handle('open-thread', async (_, thread: Thread): Promise<AgentEvent[]> => {
   if (thread.backend === 'pi') return readPiSession(thread.id)
+  if (thread.backend === 'cursor') {
+    const log = cursorLog(thread.id)
+    const text = log ? await readFile(log, 'utf8').catch(() => '') : ''
+    // A cut-off write leaves a broken line; skip it so the rest of the thread still opens.
+    return text.split('\n').flatMap((line): AgentEvent[] => {
+      try {
+        return line ? [JSON.parse(line)] : []
+      } catch {
+        return []
+      }
+    })
+  }
   const messages = await getSessionMessages(thread.id, { dir: thread.cwd })
   return messages.filter((m) => !m.parent_tool_use_id).flatMap((m) => toEvents(m.type, m.message, true))
 })
@@ -415,7 +472,9 @@ ipcMain.handle('open-thread', async (_, thread: Thread): Promise<AgentEvent[]> =
 ipcMain.handle('rename-thread', async (_, thread: Thread, title: string) => {
   title = title.trim()
   if (!title) return
-  if (thread.backend === 'pi') await updatePiIndex((index) => index.map((t) => (t.file === thread.id ? { ...t, title } : t)))
+  if (thread.backend === 'pi') await piIndex.update((index) => index.map((t) => (t.file === thread.id ? { ...t, title } : t)))
+  else if (thread.backend === 'cursor')
+    await cursorIndex.update((index) => index.map((t) => (t.id === thread.id ? { ...t, title } : t)))
   else await renameSession(thread.id, title, { dir: thread.cwd })
 })
 
@@ -434,16 +493,24 @@ ipcMain.handle('delete-thread', async (_, thread: Thread): Promise<boolean> => {
   })
   if (response !== 0) return false
 
-  // Paths come from the renderer, so only delete what this app created: indexed Pi sessions and scratch folders.
+  // Paths come from the renderer, so only delete what this app created: indexed sessions and scratch folders.
+  // A Cursor chat stays in Cursor's own store; only this app's copy goes.
   let dir = thread.cwd
   if (thread.backend === 'pi') {
-    const entry = (await readPiIndex()).find((t) => t.file === thread.id)
+    const entry = (await piIndex.read()).find((t) => t.file === thread.id)
     if (!entry) return false
     dir = entry.cwd
     await rm(entry.file, { force: true })
     // Pi keeps one folder per cwd; a scratch thread's is empty now.
     await rmdir(dirname(entry.file)).catch(() => {})
-    await updatePiIndex((index) => index.filter((t) => t.file !== entry.file))
+    await piIndex.update((index) => index.filter((t) => t.file !== entry.file))
+  } else if (thread.backend === 'cursor') {
+    const entry = (await cursorIndex.read()).find((t) => t.id === thread.id)
+    const log = entry && cursorLog(entry.id)
+    if (!entry || !log) return false
+    dir = entry.cwd
+    await rm(log, { force: true })
+    await cursorIndex.update((index) => index.filter((t) => t.id !== entry.id))
   } else await deleteSession(thread.id, { dir })
   if (dirname(resolve(dir)) === scratchRoot) await rm(dir, { recursive: true, force: true })
 
@@ -466,7 +533,7 @@ ipcMain.handle(
     if (started && started !== backend) {
       emit({
         kind: 'error',
-        text: `This thread runs on ${started === 'pi' ? 'Pi' : 'Claude'}; start a new thread to switch.`,
+        text: `This thread runs on ${backendNames[started]}; start a new thread to switch.`,
       })
       emit({ kind: 'done' })
       return
@@ -484,7 +551,7 @@ ipcMain.handle(
     run.backend = backend
     run.busy = true
     try {
-      await (backend === 'pi' ? sendPi : sendClaude)(run, emit, prompt, id, effort)
+      await { pi: sendPi, claude: sendClaude, cursor: sendCursor }[backend](run, emit, prompt, id, effort)
     } catch (err) {
       emit({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
     } finally {
@@ -556,7 +623,45 @@ async function sendPi(run: Run, emit: (e: AgentEvent) => void, prompt: string, m
     type: 'get_session_stats',
   })
   run.context = usage && { tokens: usage.tokens, window: usage.contextWindow }
-  if (isNew && file) await updatePiIndex((index) => [...index, { file, cwd: run.cwd, title: prompt.slice(0, 120) }])
+  if (isNew && file) await piIndex.update((index) => [...index, { file, cwd: run.cwd, title: prompt.slice(0, 120) }])
+}
+
+// Cursor has no system-prompt option, so `clankr-open` is on PATH without the prompt that mentions it.
+async function sendCursor(run: Run, emit: (e: AgentEvent) => void, prompt: string, model: string) {
+  const isNew = !run.sessionId
+  // This turn's events for the thread's log, with text deltas merged.
+  const log: AgentEvent[] = [{ kind: 'user', text: prompt }]
+  const record = (e: AgentEvent) => {
+    const last = log.at(-1)
+    if (e.kind === 'delta' && last?.kind === 'text') last.text += e.text
+    else log.push(e.kind === 'delta' ? { kind: 'text', text: e.text } : e)
+    emit(e)
+  }
+  const turn = (run.cursor = new CursorTurn(
+    prompt,
+    {
+      cwd: run.cwd,
+      env: browserEnv(run, await shellEnv),
+      model: model === 'default' ? undefined : model,
+      chatId: run.sessionId,
+    },
+    record,
+  ))
+  try {
+    await turn.done
+  } catch (err) {
+    log.push({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
+    throw err
+  } finally {
+    run.cursor = undefined
+    run.sessionId = turn.chatId
+    const file = turn.chatId && cursorLog(turn.chatId)
+    if (file) {
+      await mkdir(cursorLogs, { recursive: true })
+      await appendFile(file, log.map((e) => JSON.stringify(e) + '\n').join(''))
+      if (isNew) await cursorIndex.update((index) => [...index, { id: turn.chatId!, cwd: run.cwd, title: prompt.slice(0, 120) }])
+    }
+  }
 }
 
 async function sendClaude(run: Run, emit: (e: AgentEvent) => void, prompt: string, model: string, effort?: string) {
@@ -611,7 +716,8 @@ async function sendClaude(run: Run, emit: (e: AgentEvent) => void, prompt: strin
 
 ipcMain.handle('stop', async (_, thread: string) => {
   const run = runs.get(thread)
-  await (run?.backend === 'pi' ? run.pi?.call({ type: 'abort' }) : run?.current?.interrupt())
+  if (run?.backend === 'cursor') run.cursor?.stop()
+  else await (run?.backend === 'pi' ? run.pi?.call({ type: 'abort' }) : run?.current?.interrupt())
 })
 
 ipcMain.on('release', (_, thread: string) => {
@@ -796,7 +902,10 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   for (const pty of shells.values()) pty.kill()
-  for (const run of runs.values()) closePi(run)
+  for (const run of runs.values()) {
+    closePi(run)
+    run.cursor?.stop()
+  }
   browserServer.close()
   app.quit()
 })

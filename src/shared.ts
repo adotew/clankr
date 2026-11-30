@@ -1,4 +1,9 @@
-export type Backend = "claude" | "pi";
+export type Backend = "claude" | "pi" | "cursor";
+export const backendNames: Record<Backend, string> = {
+  claude: "Claude",
+  pi: "Pi",
+  cursor: "Cursor",
+};
 
 // Text that doesn't look like an address, e.g. with spaces or without a dot or port, is a Google search.
 export const toUrl = (s: string) =>
@@ -28,7 +33,7 @@ export type AgentEvent =
   | { kind: "done" };
 
 // `folder` is undefined for "Chat" threads; `branch` is the folder's current git branch, if it has one.
-// For Pi threads, `id` is the session file path.
+// For Pi threads, `id` is the session file path; for Cursor threads, the chat ID.
 export type Thread = {
   id: string;
   title: string;
@@ -48,8 +53,14 @@ export type Model = {
   efforts?: string[];
 };
 // `models`: the models the picker offers, like Pi's scoped models; none picked offers them all.
-export type Settings = { claude: boolean; pi: boolean; models?: string[] };
-export type PiInfo = { ok: boolean; version: string };
+export type Settings = {
+  claude: boolean;
+  pi: boolean;
+  cursor: boolean;
+  models?: string[];
+};
+// Whether a CLI backend's binary runs, and its version or the error.
+export type CliInfo = { ok: boolean; version: string };
 // A skill or command the agent runs when a prompt starts with `/name`.
 // `run`: picking it from the menu sends it right away instead of completing it.
 export type SlashCommand = {
@@ -118,7 +129,7 @@ export type Api = {
   reply: (id: string, answer: Answer) => void;
   settings: () => Promise<Settings>;
   saveSettings: (settings: Settings) => Promise<void>;
-  piInfo: () => Promise<PiInfo>;
+  cliInfo: (backend: "pi" | "cursor") => Promise<CliInfo>;
   openExternal: (url: string) => void;
   // Uncommitted changes in `cwd` as a unified patch; undefined when it isn't a git repo.
   diff: (cwd: string) => Promise<string | undefined>;

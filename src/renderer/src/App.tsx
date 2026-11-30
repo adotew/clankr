@@ -47,9 +47,9 @@ import {
 import { applyEvent, toTurns, type Item } from '@/lib/items'
 import { folderName, popup, store, stored } from '@/lib/ui'
 import { cn } from '@/lib/utils'
-import type { Answer, Backend, Command, Context, Model, SlashCommand, Thread } from '../../shared'
+import { backendNames, type Answer, type Backend, type Command, type Context, type Model, type SlashCommand, type Thread } from '../../shared'
 
-// Commands the app handles itself, or (`compact`) handles the same way on both backends.
+// Commands the app handles itself, or (`compact`) handles the same way on Claude and Pi.
 const builtins: SlashCommand[] = [
   { name: 'new', description: 'Start a new thread', run: true },
   { name: 'compact', description: 'Summarize the conversation to free up context' },
@@ -437,9 +437,9 @@ export function App() {
     }
   }
 
-  // A thread without a session has nothing to compact.
+  // A thread without a session has nothing to compact; Cursor's CLI can't compact.
   const slashCommands = [
-    ...builtins.filter((c) => c.name !== 'compact' || active.id),
+    ...builtins.filter((c) => c.name !== 'compact' || (active.id && commandsBackend !== 'cursor')),
     ...(theirCommands?.key === commandsKey ? theirCommands.list : []).filter((c) => !replaced.has(c.name)),
   ]
 
@@ -519,7 +519,7 @@ export function App() {
   const threadRows: PaletteRow[] = threads.map((t) => ({
     key: t.id,
     label: t.title,
-    detail: [t.folder ?? 'Chat', t.backend === 'pi' && 'Pi'].filter(Boolean).join(' · '),
+    detail: [t.folder ?? 'Chat', t.backend !== 'claude' && backendNames[t.backend]].filter(Boolean).join(' · '),
     icon: <BotAvatar {...botOf(keyOf(t.id), t.id)} state={entry(keyOf(t.id), t.id).state} size={20} />,
     run: () => openThread(t),
     onRename: (title) => renameThread(t, title),
