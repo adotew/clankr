@@ -628,7 +628,7 @@ export function App() {
           </div>
 
           {turns.length === 0 ? (
-            // Empty thread: heading and prompt sit together in the middle.
+            // Empty thread: the bot and prompt sit together in the middle.
             <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-16">
               <div className="relative flex flex-col items-center gap-3">
                 {/* The new thread's dock bot, shown large here; it flies to its dock slot with the first prompt. */}
@@ -637,11 +637,10 @@ export function App() {
                   type="button"
                   title="Change look"
                   onClick={(e) => setPicking(e.currentTarget.getBoundingClientRect())}
-                  className="mb-3 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <BotAvatar {...pending.bot} size={64} style={block} />
                 </button>
-                <h1 className="text-4xl tracking-tight text-foreground/85">What should we work on?</h1>
               </div>
               <div className="relative flex w-full max-w-3xl flex-col gap-2">
                 {prompt}
